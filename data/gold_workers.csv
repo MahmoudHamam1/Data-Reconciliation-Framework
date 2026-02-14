@@ -1,0 +1,7 @@
+worker_id,project_id,worker_code,worker_name,trade_id,crew_id,status,hire_date,created_at
+1001,57eee601-8c8f-4b2a-9a1e-abc123456789,W-001,Ahmed Hassan,5,12,Active,2023-06-15,2024-01-15T08:30:00
+1002,57eee601-8c8f-4b2a-9a1e-abc123456789,W-002,Mohammed Ali,5,12,Active,2023-07-20,2024-01-16T09:15:00
+1004,a2b3c4d5-1234-5678-9abc-def012345678,W-004,John Smith,8,15,Active,2023-09-10,2024-02-01T11:45:00
+1005,a2b3c4d5-1234-5678-9abc-def012345678,W-005,Emily Chen,8,,Active,2024-01-05,2024-02-15T13:20:00
+1006,c9d8e7f6-abcd-1234-5678-mnop12345678,W-006,New Hire TimescaleDB,3,7,Active,2024-03-01,2024-03-01T10:00:00
+1007,57eee601-8c8f-4b2a-9a1e-abc123456789,W-007,Fatima Rashid,5,12,Active,2024-02-20,2024-02-20T08:00:00

@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "name": "Update Docs on Code Change",
+  "description": "When Python files in the reconcile package are edited, remind the agent to update related documentation and markdown files (discrepancy_report.md, fixes.md, flow.md, README.md) to stay in sync with the code changes.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "*.py"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A Python file was just edited. Check if any documentation files (discrepancy_report.md, fixes.md, flow.md, README.md, pipeline.md) need to be updated to reflect the code changes. If the edited file is part of the reconciliation framework (reconcile/ package or reconcile.py), review the documentation for accuracy and update any sections that reference the changed functionality."
+  }
+}

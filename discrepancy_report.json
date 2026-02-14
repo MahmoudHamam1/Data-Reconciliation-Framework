@@ -1,0 +1,247 @@
+{
+  "run_timestamp": "2026-02-14T14:56:25.726589",
+  "source_path": "data/dbo_workers.csv",
+  "target_path": "data/gold_workers.csv",
+  "summary": {
+    "schema_missing_column": 1,
+    "schema_naming_mismatch": 1,
+    "uuid_casing": 1,
+    "null_handling": 1,
+    "missing_row": 1,
+    "orphaned_row": 1,
+    "soft_deleted_exclusion": 1,
+    "field_mismatch": 1,
+    "invalid_uuid": 1,
+    "intra_null_inconsistency": 1
+  },
+  "discrepancies": [
+    {
+      "category": "schema_missing_column",
+      "severity": "critical",
+      "description": "Column 'deleted_at' exists in source but not in target",
+      "details": {
+        "column": "deleted_at",
+        "is_soft_delete_column": true
+      },
+      "root_cause": "Column exists in source but not in target",
+      "fix_recommendation": {
+        "authoritative_system": "source",
+        "action": "Column 'deleted_at' is the soft-delete indicator \u2014 exclusion from the target mapping is expected. Recommend adding a boolean 'is_deleted' flag in the target, or archiving soft-deleted records to a separate table, rather than replicating the raw timestamp column",
+        "downstream_impacts": [
+          "Soft-deleted records may need a flag or archive mechanism in the target for auditability",
+          "Downstream reports should filter on the flag to exclude logically deleted records"
+        ]
+      }
+    },
+    {
+      "category": "schema_naming_mismatch",
+      "severity": "info",
+      "description": "Schema naming convention differs: source uses PascalCase, target uses snake_case (9 columns affected: 'WorkerID' \u2192 'worker_id', 'ProjectID' \u2192 'project_id', 'WorkerCode' \u2192 'worker_code', 'WorkerName' \u2192 'worker_name', 'TradeID' \u2192 'trade_id', 'CrewID' \u2192 'crew_id', 'Status' \u2192 'status', 'HireDate' \u2192 'hire_date', 'CreatedAt' \u2192 'created_at')",
+      "details": {
+        "convention_source": "PascalCase",
+        "convention_target": "snake_case",
+        "column_mappings": [
+          {
+            "source": "WorkerID",
+            "target": "worker_id"
+          },
+          {
+            "source": "ProjectID",
+            "target": "project_id"
+          },
+          {
+            "source": "WorkerCode",
+            "target": "worker_code"
+          },
+          {
+            "source": "WorkerName",
+            "target": "worker_name"
+          },
+          {
+            "source": "TradeID",
+            "target": "trade_id"
+          },
+          {
+            "source": "CrewID",
+            "target": "crew_id"
+          },
+          {
+            "source": "Status",
+            "target": "status"
+          },
+          {
+            "source": "HireDate",
+            "target": "hire_date"
+          },
+          {
+            "source": "CreatedAt",
+            "target": "created_at"
+          }
+        ]
+      },
+      "root_cause": "PascalCase vs snake_case naming convention difference between source and target systems",
+      "fix_recommendation": {
+        "authoritative_system": "target",
+        "action": "Apply snake_case column mapping in the ETL pipeline for all source columns",
+        "downstream_impacts": [
+          "Column references in reporting queries must use the mapped names"
+        ]
+      }
+    },
+    {
+      "category": "uuid_casing",
+      "severity": "info",
+      "description": "UUID casing differs for column 'project_id': source uses UPPERCASE, target uses lowercase",
+      "details": {
+        "column": "project_id"
+      },
+      "root_cause": "UUID casing convention differs between source (UPPERCASE) and target (lowercase)",
+      "fix_recommendation": {
+        "authoritative_system": "target",
+        "action": "Normalize UUID casing for column 'project_id' to lowercase in the ETL pipeline",
+        "downstream_impacts": [
+          "JOIN operations on UUID columns may fail if casing is not normalized",
+          "String comparisons on UUIDs will produce false mismatches without normalization"
+        ]
+      }
+    },
+    {
+      "category": "null_handling",
+      "severity": "info",
+      "description": "NULL handling differs for field 'crew_id' on worker_id=1003: source='NULL' vs target is empty/NULL",
+      "details": {
+        "worker_id": 1003,
+        "field_name": "crew_id",
+        "source_value": "NULL",
+        "target_value": "N/A (row not in target)"
+      },
+      "root_cause": "NULL representation differs between systems (string 'NULL' vs empty/NaN)",
+      "fix_recommendation": {
+        "authoritative_system": "target",
+        "action": "Standardize NULL representation for field 'crew_id' in the ETL pipeline to use consistent NULL handling",
+        "downstream_impacts": [
+          "Queries filtering on NULL values may return different results across systems",
+          "Aggregation functions (COUNT, SUM) may handle NULLs differently"
+        ]
+      }
+    },
+    {
+      "category": "missing_row",
+      "severity": "critical",
+      "description": "Row with worker_id=1008 present in source but missing from target",
+      "details": {
+        "worker_id": 1008
+      },
+      "root_cause": "Row present in source but missing from target",
+      "fix_recommendation": {
+        "authoritative_system": "source",
+        "action": "Insert row worker_id=1008 into the target system",
+        "downstream_impacts": [
+          "Dashboards will undercount records",
+          "Aggregations and KPIs may be inaccurate"
+        ]
+      }
+    },
+    {
+      "category": "orphaned_row",
+      "severity": "critical",
+      "description": "Row with worker_id=1006 present in target but not in source",
+      "details": {
+        "worker_id": 1006
+      },
+      "root_cause": "Row present in target but not in source",
+      "fix_recommendation": {
+        "authoritative_system": "source",
+        "action": "Remove row worker_id=1006 from the target system or investigate its origin",
+        "downstream_impacts": [
+          "Dashboards may show phantom records",
+          "Join operations with related tables may produce unexpected results"
+        ]
+      }
+    },
+    {
+      "category": "soft_deleted_exclusion",
+      "severity": "info",
+      "description": "Row with worker_id=1003 is soft-deleted in source and correctly excluded from target",
+      "details": {
+        "worker_id": 1003
+      },
+      "root_cause": "Soft-deleted in source, correctly excluded from target",
+      "fix_recommendation": {
+        "authoritative_system": "source",
+        "action": "Row worker_id=1003 is soft-deleted in source. Options: (1) Flag the record as deleted in the target with an 'is_deleted' column, (2) Explicitly exclude the record from target pipelines, (3) Archive the record to a separate historical table",
+        "downstream_impacts": [
+          "Flagging preserves audit trail while filtering from active queries",
+          "Exclusion keeps the target clean but loses historical context",
+          "Archiving provides full history without cluttering the active dataset"
+        ]
+      }
+    },
+    {
+      "category": "field_mismatch",
+      "severity": "warning",
+      "description": "Field 'worker_name' differs for worker_id=1007: source='Fatima Al-Rashid' vs target='Fatima Rashid'",
+      "details": {
+        "worker_id": 1007,
+        "field_name": "worker_name",
+        "source_value": "Fatima Al-Rashid",
+        "target_value": "Fatima Rashid"
+      },
+      "root_cause": "Field value differs between source and target",
+      "fix_recommendation": {
+        "authoritative_system": "source",
+        "action": "Update field 'worker_name' for worker_id=1007 in target to match source value 'Fatima Al-Rashid'",
+        "downstream_impacts": [
+          "Reports filtering or grouping by 'worker_name' may show different results",
+          "Calculated columns depending on this field may need recalculation"
+        ]
+      }
+    },
+    {
+      "category": "invalid_uuid",
+      "severity": "critical",
+      "description": "Invalid UUID in column 'project_id' for worker_id=1006: 'c9d8e7f6-abcd-1234-5678-mnop12345678' (non_hex_characters)",
+      "details": {
+        "worker_id": 1006,
+        "column": "project_id",
+        "value": "c9d8e7f6-abcd-1234-5678-mnop12345678",
+        "reason": "non_hex_characters"
+      },
+      "root_cause": "UUID value contains non hex characters",
+      "fix_recommendation": {
+        "authoritative_system": "source",
+        "action": "Fix invalid UUID 'c9d8e7f6-abcd-1234-5678-mnop12345678' in column 'project_id' for worker_id=1006",
+        "downstream_impacts": [
+          "JOIN operations on this UUID column will fail or produce incorrect matches",
+          "Data integrity constraints may be violated"
+        ]
+      }
+    },
+    {
+      "category": "intra_null_inconsistency",
+      "severity": "warning",
+      "description": "Inconsistent NULL representations in source field 'crew_id': 'NULL_string' (1 rows), 'empty_string' (1 rows)",
+      "details": {
+        "dataset": "source",
+        "field": "crew_id",
+        "representations": {
+          "NULL_string": [
+            1003
+          ],
+          "empty_string": [
+            1005
+          ]
+        }
+      },
+      "root_cause": "Multiple NULL representations coexist in the same column within the source dataset",
+      "fix_recommendation": {
+        "authoritative_system": "source",
+        "action": "Standardize NULL representation in source field 'crew_id' to use a single convention (empty string or database NULL)",
+        "downstream_impacts": [
+          "Inconsistent NULLs cause unreliable filtering and aggregation",
+          "ETL pipelines may handle different representations differently"
+        ]
+      }
+    }
+  ]
+}

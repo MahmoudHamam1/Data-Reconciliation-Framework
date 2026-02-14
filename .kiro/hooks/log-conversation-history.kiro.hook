@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "Log Conversation History",
+  "description": "After each agent interaction completes, log ALL actions taken — files created/edited/deleted, commands run, tool calls, code changes, decisions, errors, and test results — with timestamps to prompts.md as a comprehensive audit trail.",
+  "version": "1",
+  "when": {
+    "type": "agentStop"
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "The agent just completed an interaction. Append a COMPREHENSIVE log entry to prompts.md. Create the file if it doesn't exist. Use this format:\n\n## [YYYY-MM-DD HH:MM:SS]\n### User\n{Full user message or request summary}\n### Assistant\nCapture ALL actions taken during this interaction:\n- Files created, edited, or deleted (list each file path)\n- Shell commands executed and their outcomes\n- Tool calls made (hooks created, diagnostics run, searches performed)\n- Code written or modified (summarize what changed in each file)\n- Design decisions made\n- Errors encountered and how they were resolved\n- Tests run and their results\n- Any other significant actions\n\nBe thorough — this is the project's audit trail. Every file touch, every command, every decision should be logged."
+  }
+}
