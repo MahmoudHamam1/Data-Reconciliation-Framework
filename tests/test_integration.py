@@ -2,7 +2,7 @@
 
 import pytest
 
-from reconcile.config import ReconciliationConfig, NormalizationRule
+from reconcile.config import ReconciliationConfig, NormalizationRule, ConfigurationError
 from reconcile.engine import ReconciliationEngine
 
 
@@ -148,3 +148,149 @@ class TestIntegrationAllDiscrepancies:
         assert "flag" in action
         assert "exclude" in action
         assert "archive" in action
+
+
+def _make_bidi_config():
+    """Build a bidirectional ReconciliationConfig for the sample data."""
+    return ReconciliationConfig(
+        source_path="data/dbo_workers.csv",
+        target_path="data/gold_workers.csv",
+        join_key="worker_id",
+        normalization_rules=[
+            NormalizationRule(name="rename_columns"),
+            NormalizationRule(name="lowercase_uuids", params={"uuid_columns": ["project_id"]}),
+            NormalizationRule(name="coalesce_nulls"),
+        ],
+        soft_delete_column="DeletedAt",
+        sync_direction="bidirectional",
+        source_system_name="Azure DB",
+        target_system_name="TimescaleDB",
+    )
+
+
+@pytest.fixture
+def bidi_report():
+    """Run the full reconciliation pipeline with bidirectional config."""
+    config = _make_bidi_config()
+    engine = ReconciliationEngine(config)
+    return engine.run()
+
+
+class TestBidirectionalSync:
+    """Verify bidirectional sync annotations on missing/orphaned rows."""
+
+    def test_missing_row_has_sync_direction(self, bidi_report):
+        """Worker 1008: failed Azure DB→TimescaleDB sync."""
+        matches = [
+            d for d in bidi_report.discrepancies
+            if d.category == "missing_row" and d.details.get("worker_id") == 1008
+        ]
+        assert len(matches) == 1
+        assert matches[0].details["sync_direction"] == "Azure DB→TimescaleDB"
+
+    def test_orphaned_row_has_sync_direction(self, bidi_report):
+        """Worker 1006: failed TimescaleDB→Azure DB sync."""
+        matches = [
+            d for d in bidi_report.discrepancies
+            if d.category == "orphaned_row" and d.details.get("worker_id") == 1006
+        ]
+        assert len(matches) == 1
+        assert matches[0].details["sync_direction"] == "TimescaleDB→Azure DB"
+
+    def test_missing_row_description_uses_system_names(self, bidi_report):
+        """Description should reference Azure DB and TimescaleDB."""
+        matches = [
+            d for d in bidi_report.discrepancies
+            if d.category == "missing_row" and d.details.get("worker_id") == 1008
+        ]
+        assert "Azure DB" in matches[0].description
+        assert "TimescaleDB" in matches[0].description
+
+    def test_orphaned_row_description_uses_system_names(self, bidi_report):
+        matches = [
+            d for d in bidi_report.discrepancies
+            if d.category == "orphaned_row" and d.details.get("worker_id") == 1006
+        ]
+        assert "TimescaleDB" in matches[0].description
+        assert "Azure DB" in matches[0].description
+
+    def test_missing_row_root_cause_mentions_failed_sync(self, bidi_report):
+        matches = [
+            d for d in bidi_report.discrepancies
+            if d.category == "missing_row" and d.details.get("worker_id") == 1008
+        ]
+        assert "failed" in matches[0].root_cause.lower()
+        assert "Azure DB→TimescaleDB" in matches[0].root_cause
+
+    def test_orphaned_row_root_cause_mentions_failed_sync(self, bidi_report):
+        matches = [
+            d for d in bidi_report.discrepancies
+            if d.category == "orphaned_row" and d.details.get("worker_id") == 1006
+        ]
+        assert "failed" in matches[0].root_cause.lower()
+        assert "TimescaleDB→Azure DB" in matches[0].root_cause
+
+    def test_orphaned_row_fix_suggests_sync_back(self, bidi_report):
+        """Fix should suggest syncing from TimescaleDB to Azure DB."""
+        matches = [
+            d for d in bidi_report.discrepancies
+            if d.category == "orphaned_row" and d.details.get("worker_id") == 1006
+        ]
+        action = matches[0].fix_recommendation.action
+        assert "Sync" in action
+        assert "TimescaleDB" in action
+        assert "Azure DB" in action
+
+    def test_missing_row_fix_suggests_sync(self, bidi_report):
+        """Fix should suggest syncing from Azure DB to TimescaleDB."""
+        matches = [
+            d for d in bidi_report.discrepancies
+            if d.category == "missing_row" and d.details.get("worker_id") == 1008
+        ]
+        action = matches[0].fix_recommendation.action
+        assert "Sync" in action
+        assert "Azure DB" in action
+        assert "TimescaleDB" in action
+
+    def test_total_discrepancy_count_unchanged(self, bidi_report):
+        """Bidirectional mode should not change the number of discrepancies."""
+        assert len(bidi_report.discrepancies) == 10
+
+
+class TestSyncDirectionConfig:
+    """Verify sync_direction config validation."""
+
+    def test_invalid_sync_direction_raises(self):
+        with pytest.raises(ConfigurationError, match="sync_direction"):
+            ReconciliationConfig(
+                source_path="s.csv",
+                target_path="t.csv",
+                join_key="id",
+                sync_direction="invalid",
+            )
+
+    def test_default_sync_direction(self):
+        cfg = ReconciliationConfig(
+            source_path="s.csv", target_path="t.csv", join_key="id"
+        )
+        assert cfg.sync_direction == "source_to_target"
+
+    def test_bidirectional_sync_direction(self):
+        cfg = ReconciliationConfig(
+            source_path="s.csv",
+            target_path="t.csv",
+            join_key="id",
+            sync_direction="bidirectional",
+            source_system_name="Azure DB",
+            target_system_name="TimescaleDB",
+        )
+        assert cfg.sync_direction == "bidirectional"
+        assert cfg.source_system_name == "Azure DB"
+        assert cfg.target_system_name == "TimescaleDB"
+
+    def test_default_system_names(self):
+        cfg = ReconciliationConfig(
+            source_path="s.csv", target_path="t.csv", join_key="id"
+        )
+        assert cfg.source_system_name == "source"
+        assert cfg.target_system_name == "target"

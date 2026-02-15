@@ -40,6 +40,11 @@ class ReconciliationConfig:
     chunk_size: int = 10_000
     output_format: str = "markdown"  # "markdown" | "json" | "both"
     field_validation_rules: list[FieldValidationRule] = field(default_factory=list)
+    sync_direction: str = "source_to_target"  # "source_to_target" | "target_to_source" | "bidirectional"
+    source_system_name: str = "source"
+    target_system_name: str = "target"
+
+    VALID_SYNC_DIRECTIONS = ("source_to_target", "target_to_source", "bidirectional")
 
     def __post_init__(self) -> None:
         self._validate()
@@ -49,3 +54,7 @@ class ReconciliationConfig:
             value = getattr(self, field_name)
             if value is None or (isinstance(value, str) and not value.strip()):
                 raise ConfigurationError(f"{field_name} is required")
+        if self.sync_direction not in self.VALID_SYNC_DIRECTIONS:
+            raise ConfigurationError(
+                f"sync_direction must be one of {self.VALID_SYNC_DIRECTIONS}, got '{self.sync_direction}'"
+            )

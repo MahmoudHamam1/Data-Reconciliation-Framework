@@ -50,9 +50,26 @@ python reconcile.py \
   --soft-delete-column <col>   # Column indicating soft deletes (e.g., DeletedAt)
   --uuid-columns <cols>        # Comma-separated UUID columns to lowercase
   --output-dir <dir>           # Output directory, default: current directory
+  --sync-direction <dir>       # "source_to_target", "target_to_source", or "bidirectional"
+  --source-system-name <name>  # Display name for source system (default: source)
+  --target-system-name <name>  # Display name for target system (default: target)
 ```
 
 ### Examples
+
+**Bidirectional sync with named systems:**
+
+```bash
+python reconcile.py \
+  --source data/dbo_workers.csv \
+  --target data/gold_workers.csv \
+  --join-key worker_id \
+  --soft-delete-column DeletedAt \
+  --uuid-columns project_id \
+  --sync-direction bidirectional \
+  --source-system-name "Azure DB" \
+  --target-system-name "TimescaleDB"
+```
 
 **Compare with soft delete handling and UUID normalization:**
 
@@ -145,6 +162,9 @@ python reconcile.py \
 | `chunk_size` | `int` | `10000` | Number of rows per chunk for large dataset processing |
 | `output_format` | `str` | `"markdown"` | Output format: `"markdown"`, `"json"`, or `"both"` |
 | `field_validation_rules` | `list[FieldValidationRule]` | `[]` | List of field validation rules (UUID, date, numeric, pattern) |
+| `sync_direction` | `str` | `"source_to_target"` | Sync direction: `"source_to_target"`, `"target_to_source"`, or `"bidirectional"`. Bidirectional mode annotates missing/orphaned rows with directional sync failure info |
+| `source_system_name` | `str` | `"source"` | Display name for the source system in reports (used in descriptions and fix recommendations) |
+| `target_system_name` | `str` | `"target"` | Display name for the target system in reports (used in descriptions and fix recommendations) |
 
 ### Normalization Rules
 

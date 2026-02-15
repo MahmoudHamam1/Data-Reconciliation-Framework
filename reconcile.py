@@ -57,6 +57,22 @@ def build_parser() -> argparse.ArgumentParser:
         default=".",
         help="Directory for output files (default: current directory)",
     )
+    parser.add_argument(
+        "--sync-direction",
+        choices=["source_to_target", "target_to_source", "bidirectional"],
+        default="source_to_target",
+        help="Sync direction: source_to_target, target_to_source, or bidirectional (default: source_to_target)",
+    )
+    parser.add_argument(
+        "--source-system-name",
+        default="source",
+        help="Human-readable name for the source system (default: source)",
+    )
+    parser.add_argument(
+        "--target-system-name",
+        default="target",
+        help="Human-readable name for the target system (default: target)",
+    )
     return parser
 
 
@@ -95,6 +111,9 @@ def main(argv: list[str] | None = None) -> int:
         soft_delete_column=args.soft_delete_column,
         chunk_size=args.chunk_size,
         output_format=args.output_format,
+        sync_direction=args.sync_direction,
+        source_system_name=args.source_system_name,
+        target_system_name=args.target_system_name,
     )
 
     # Create engine and run

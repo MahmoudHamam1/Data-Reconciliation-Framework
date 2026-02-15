@@ -1,5 +1,5 @@
 {
-  "run_timestamp": "2026-02-14T14:56:25.726589",
+  "run_timestamp": "2026-02-15T14:01:35.016827",
   "source_path": "data/dbo_workers.csv",
   "target_path": "data/gold_workers.csv",
   "summary": {
@@ -128,16 +128,17 @@
     {
       "category": "missing_row",
       "severity": "critical",
-      "description": "Row with worker_id=1008 present in source but missing from target",
+      "description": "Row with worker_id=1008 present in Azure DB but missing from TimescaleDB",
       "details": {
-        "worker_id": 1008
+        "worker_id": 1008,
+        "sync_direction": "Azure DB\u2192TimescaleDB"
       },
-      "root_cause": "Row present in source but missing from target",
+      "root_cause": "Row present in Azure DB but missing from TimescaleDB (failed Azure DB\u2192TimescaleDB sync)",
       "fix_recommendation": {
-        "authoritative_system": "source",
-        "action": "Insert row worker_id=1008 into the target system",
+        "authoritative_system": "Azure DB",
+        "action": "Sync row worker_id=1008 from Azure DB to TimescaleDB",
         "downstream_impacts": [
-          "Dashboards will undercount records",
+          "Dashboards sourced from TimescaleDB will undercount records",
           "Aggregations and KPIs may be inaccurate"
         ]
       }
@@ -145,16 +146,17 @@
     {
       "category": "orphaned_row",
       "severity": "critical",
-      "description": "Row with worker_id=1006 present in target but not in source",
+      "description": "Row with worker_id=1006 present in TimescaleDB but not in Azure DB",
       "details": {
-        "worker_id": 1006
+        "worker_id": 1006,
+        "sync_direction": "TimescaleDB\u2192Azure DB"
       },
-      "root_cause": "Row present in target but not in source",
+      "root_cause": "Row present in TimescaleDB but missing from Azure DB (failed TimescaleDB\u2192Azure DB sync)",
       "fix_recommendation": {
-        "authoritative_system": "source",
-        "action": "Remove row worker_id=1006 from the target system or investigate its origin",
+        "authoritative_system": "TimescaleDB",
+        "action": "Sync row worker_id=1006 from TimescaleDB to Azure DB, or remove from TimescaleDB if it should not exist",
         "downstream_impacts": [
-          "Dashboards may show phantom records",
+          "Dashboards sourced from TimescaleDB may show phantom records",
           "Join operations with related tables may produce unexpected results"
         ]
       }

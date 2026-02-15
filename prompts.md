@@ -449,3 +449,83 @@ Performed verification of all documentation files to confirm the docs update tas
 **No code changes made.**
 **No errors encountered.**
 **No design decisions made.**
+
+
+## [2026-02-15 00:00:00]
+
+### User
+Analyzed the repository and created steering rules for `.kiro/steering/`. Created three files:
+- `product.md` — Short product summary
+- `tech.md` — Tech stack, dependencies, common commands, testing approach
+- `structure.md` — Project organization, folder structure, architecture notes
+
+### Assistant
+Analyzed the full codebase to understand conventions, architecture, and tech stack.
+
+**Files read:**
+- `README.md`, `requirements.txt`, `reconcile.py`, `flow.md`, `pipeline.md`
+- `reconcile/config.py`, `reconcile/engine.py`, `reconcile/loader.py`, `reconcile/normalizer.py`, `reconcile/data_comparator.py`, `reconcile/schema_comparator.py`, `reconcile/reporter.py`, `reconcile/__init__.py`
+- `tests/conftest.py`, `tests/strategies.py`, `tests/test_engine.py`, `tests/test_normalizer.py`, `tests/test_data_comparator.py`
+
+**Files created:**
+- `.kiro/steering/product.md` — Product overview: what the framework does, pipeline stages, domain context (PascalCase vs snake_case, soft deletes, UUID casing, NULL representations)
+- `.kiro/steering/tech.md` — Python 3.10+, pandas/hypothesis/pytest dependencies, code style conventions (type hints, dataclasses, docstrings, logging, snake_case), common commands (run tool, run all tests, unit-only, property-only, specific file), testing approach (unit + property-based, ~188 tests)
+- `.kiro/steering/structure.md` — Full project tree with annotations, architecture notes (separate class per stage, engine orchestrator, linear data flow, dataclass result types, thin CLI wrapper, no external service dependencies)
+
+**No shell commands executed.**
+**No code changes made.**
+**No errors encountered.**
+**No design decisions made.**
+
+
+## [2026-02-15 00:01:00]
+
+### User
+Observed that real migrations often have bidirectional sync. Worker 1008 looks missing because it hasn't synced to TimescaleDB, and worker 1006 is in TimescaleDB but not synced back to Azure DB. Asked about supporting bidirectional reconciliation.
+
+### Assistant
+Acknowledged the observation. Explained that the current framework treats reconciliation as one-directional (source is authoritative, target is checked against it). Both 1008 (source-only) and 1006 (target-only) get flagged, but there's no concept of which sync direction failed.
+
+Proposed three options for bidirectional support:
+1. Add a `sync_direction` config option (`"source_to_target"`, `"target_to_source"`, `"bidirectional"`) to annotate discrepancies with the failed sync direction and adjust fix recommendations accordingly
+2. Update reporter language to reflect real-world system names (Azure DB / TimescaleDB)
+3. Keep as contextual note and update steering docs
+
+Asked user for direction on which approach to pursue.
+
+**No files created, edited, or deleted.**
+**No shell commands executed.**
+**No code changes made.**
+**No errors encountered.**
+**No design decisions made — awaiting user direction.**
+
+
+## [2026-02-15 00:02:00]
+
+### User
+Confirmed they want bidirectional sync support built. Real-world context: worker 1008 hasn't synced to TimescaleDB, worker 1006 is in TimescaleDB but not synced back to Azure DB.
+
+### Assistant
+Implemented bidirectional sync direction support across config, reporter, CLI, and tests.
+
+**Files edited:**
+- `reconcile/config.py` — Added `sync_direction` field (default `"source_to_target"`, valid: `"source_to_target"`, `"target_to_source"`, `"bidirectional"`), `source_system_name` (default `"source"`), `target_system_name` (default `"target"`) to `ReconciliationConfig`. Added `VALID_SYNC_DIRECTIONS` class constant. Extended `_validate()` to reject invalid sync_direction values with `ConfigurationError`.
+- `reconcile/reporter.py` — Updated `build_report()` for `missing_row` and `orphaned_row` discrepancies: in bidirectional mode, descriptions/root_causes/fix_recommendations now reference system names and annotate the failed sync direction (e.g., `"Azure DB→TimescaleDB"`). Details dict includes `sync_direction` key. Fix actions say "Sync row" instead of "Insert/Remove row". Downstream impacts reference the specific target system name.
+- `reconcile.py` — Added three CLI args: `--sync-direction` (choices: source_to_target, target_to_source, bidirectional), `--source-system-name`, `--target-system-name`. Wired into config construction.
+
+**Files edited (tests):**
+- `tests/test_integration.py` — Added `_make_bidi_config()` helper and `bidi_report` fixture. Added `TestBidirectionalSync` class (9 tests): sync_direction in details for missing/orphaned rows, system names in descriptions, "failed sync" in root causes, "Sync" in fix actions, total count unchanged. Added `TestSyncDirectionConfig` class (4 tests): invalid direction raises, default direction, bidirectional with system names, default system names.
+
+**Shell commands:**
+- `python -m pytest tests/test_integration.py -v --tb=short` — 27 passed
+- `python -m pytest tests/ -q --tb=short` — 201 passed (188 original + 13 new)
+- `python reconcile.py --source data/dbo_workers.csv --target data/gold_workers.csv --join-key worker_id --soft-delete-column DeletedAt --uuid-columns project_id --output-format both --output-dir . --sync-direction bidirectional --source-system-name "Azure DB" --target-system-name "TimescaleDB"` — regenerated all 3 output files
+
+**Reports regenerated:**
+- `discrepancy_report.md` — Row differences now show "Azure DB" and "TimescaleDB" with failed sync direction annotations
+- `discrepancy_report.json` — Details include `sync_direction` field, descriptions/root_causes reference system names
+- `fixes.md` — Fix recommendations say "Sync row worker_id=1008 from Azure DB to TimescaleDB" and "Sync row worker_id=1006 from TimescaleDB to Azure DB"
+
+**Test results: 201 passed, 0 failed**
+
+**No errors encountered.**

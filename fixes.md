@@ -1,6 +1,6 @@
 # Fix Recommendations
 
-Generated from reconciliation run at 2026-02-14T14:56:25.726589
+Generated from reconciliation run at 2026-02-15T14:01:35.016827
 
 ## 1. schema_missing_column — CRITICAL
 
@@ -63,32 +63,32 @@ Generated from reconciliation run at 2026-02-14T14:56:25.726589
 
 ## 5. missing_row — CRITICAL
 
-**Discrepancy:** Row with worker_id=1008 present in source but missing from target
+**Discrepancy:** Row with worker_id=1008 present in Azure DB but missing from TimescaleDB
 
-**Root cause:** Row present in source but missing from target
+**Root cause:** Row present in Azure DB but missing from TimescaleDB (failed Azure DB→TimescaleDB sync)
 
-**Authoritative system:** source
+**Authoritative system:** Azure DB
 
-**Action:** Insert row worker_id=1008 into the target system
+**Action:** Sync row worker_id=1008 from Azure DB to TimescaleDB
 
 **Downstream impacts:**
 
-- Dashboards will undercount records
+- Dashboards sourced from TimescaleDB will undercount records
 - Aggregations and KPIs may be inaccurate
 
 ## 6. orphaned_row — CRITICAL
 
-**Discrepancy:** Row with worker_id=1006 present in target but not in source
+**Discrepancy:** Row with worker_id=1006 present in TimescaleDB but not in Azure DB
 
-**Root cause:** Row present in target but not in source
+**Root cause:** Row present in TimescaleDB but missing from Azure DB (failed TimescaleDB→Azure DB sync)
 
-**Authoritative system:** source
+**Authoritative system:** TimescaleDB
 
-**Action:** Remove row worker_id=1006 from the target system or investigate its origin
+**Action:** Sync row worker_id=1006 from TimescaleDB to Azure DB, or remove from TimescaleDB if it should not exist
 
 **Downstream impacts:**
 
-- Dashboards may show phantom records
+- Dashboards sourced from TimescaleDB may show phantom records
 - Join operations with related tables may produce unexpected results
 
 ## 7. soft_deleted_exclusion — INFO

@@ -207,20 +207,34 @@ class Reporter:
 
         # --- Row-level discrepancies ---
         row_cls = comparison.row_classification
+        src_name = config.source_system_name
+        tgt_name = config.target_system_name
+        is_bidi = config.sync_direction == "bidirectional"
 
         for _, row in row_cls.missing_rows.iterrows():
             worker_id = row.get(config.join_key, "unknown")
+            if is_bidi:
+                failed_direction = f"{src_name}→{tgt_name}"
+                root = f"Row present in {src_name} but missing from {tgt_name} (failed {failed_direction} sync)"
+                action = f"Sync row {config.join_key}={worker_id} from {src_name} to {tgt_name}"
+            else:
+                failed_direction = None
+                root = "Row present in source but missing from target"
+                action = f"Insert row {config.join_key}={worker_id} into the target system"
+            details = {"worker_id": worker_id}
+            if failed_direction:
+                details["sync_direction"] = failed_direction
             discrepancies.append(Discrepancy(
                 category="missing_row",
                 severity="critical",
-                description=f"Row with {config.join_key}={worker_id} present in source but missing from target",
-                details={"worker_id": worker_id},
-                root_cause="Row present in source but missing from target",
+                description=f"Row with {config.join_key}={worker_id} present in {src_name} but missing from {tgt_name}",
+                details=details,
+                root_cause=root,
                 fix_recommendation=FixRecommendation(
-                    authoritative_system="source",
-                    action=f"Insert row {config.join_key}={worker_id} into the target system",
+                    authoritative_system=src_name,
+                    action=action,
                     downstream_impacts=[
-                        "Dashboards will undercount records",
+                        f"Dashboards sourced from {tgt_name} will undercount records",
                         "Aggregations and KPIs may be inaccurate",
                     ],
                 ),
@@ -228,17 +242,28 @@ class Reporter:
 
         for _, row in row_cls.orphaned_rows.iterrows():
             worker_id = row.get(config.join_key, "unknown")
+            if is_bidi:
+                failed_direction = f"{tgt_name}→{src_name}"
+                root = f"Row present in {tgt_name} but missing from {src_name} (failed {failed_direction} sync)"
+                action = f"Sync row {config.join_key}={worker_id} from {tgt_name} to {src_name}, or remove from {tgt_name} if it should not exist"
+            else:
+                failed_direction = None
+                root = "Row present in target but not in source"
+                action = f"Remove row {config.join_key}={worker_id} from the target system or investigate its origin"
+            details = {"worker_id": worker_id}
+            if failed_direction:
+                details["sync_direction"] = failed_direction
             discrepancies.append(Discrepancy(
                 category="orphaned_row",
                 severity="critical",
-                description=f"Row with {config.join_key}={worker_id} present in target but not in source",
-                details={"worker_id": worker_id},
-                root_cause="Row present in target but not in source",
+                description=f"Row with {config.join_key}={worker_id} present in {tgt_name} but not in {src_name}",
+                details=details,
+                root_cause=root,
                 fix_recommendation=FixRecommendation(
-                    authoritative_system="source",
-                    action=f"Remove row {config.join_key}={worker_id} from the target system or investigate its origin",
+                    authoritative_system=tgt_name,
+                    action=action,
                     downstream_impacts=[
-                        "Dashboards may show phantom records",
+                        f"Dashboards sourced from {tgt_name} may show phantom records",
                         "Join operations with related tables may produce unexpected results",
                     ],
                 ),

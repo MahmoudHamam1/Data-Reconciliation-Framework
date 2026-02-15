@@ -1,6 +1,6 @@
 # Discrepancy Report
 
-**Run timestamp:** 2026-02-14T14:56:25.726589
+**Run timestamp:** 2026-02-15T14:01:35.016827
 **Source:** data/dbo_workers.csv
 **Target:** data/gold_workers.csv
 
@@ -35,10 +35,10 @@
 
 ## Row Differences
 
-- **[CRITICAL]** Row with worker_id=1008 present in source but missing from target
-  - Root cause: Row present in source but missing from target
-- **[CRITICAL]** Row with worker_id=1006 present in target but not in source
-  - Root cause: Row present in target but not in source
+- **[CRITICAL]** Row with worker_id=1008 present in Azure DB but missing from TimescaleDB
+  - Root cause: Row present in Azure DB but missing from TimescaleDB (failed Azure DB→TimescaleDB sync)
+- **[CRITICAL]** Row with worker_id=1006 present in TimescaleDB but not in Azure DB
+  - Root cause: Row present in TimescaleDB but missing from Azure DB (failed TimescaleDB→Azure DB sync)
 - **[INFO]** Row with worker_id=1003 is soft-deleted in source and correctly excluded from target
   - Root cause: Soft-deleted in source, correctly excluded from target
 
@@ -46,13 +46,6 @@
 
 - **[WARNING]** Field 'worker_name' differs for worker_id=1007: source='Fatima Al-Rashid' vs target='Fatima Rashid'
   - Root cause: Field value differs between source and target
-
-## Validation Findings
-
-- **[CRITICAL]** Invalid UUID in column 'project_id' for worker_id=1006: 'c9d8e7f6-abcd-1234-5678-mnop12345678' (non_hex_characters)
-  - Root cause: UUID value contains non hex characters
-- **[WARNING]** Inconsistent NULL representations in source field 'crew_id': 'NULL_string' (1 rows), 'empty_string' (1 rows)
-  - Root cause: Multiple NULL representations coexist in the same column within the source dataset
 
 ## Fix Recommendations
 
@@ -72,14 +65,14 @@
    - Authoritative system: target
    - Action: Standardize NULL representation for field 'crew_id' in the ETL pipeline to use consistent NULL handling
    - Downstream impacts: Queries filtering on NULL values may return different results across systems, Aggregation functions (COUNT, SUM) may handle NULLs differently
-5. **Row with worker_id=1008 present in source but missing from target**
-   - Authoritative system: source
-   - Action: Insert row worker_id=1008 into the target system
-   - Downstream impacts: Dashboards will undercount records, Aggregations and KPIs may be inaccurate
-6. **Row with worker_id=1006 present in target but not in source**
-   - Authoritative system: source
-   - Action: Remove row worker_id=1006 from the target system or investigate its origin
-   - Downstream impacts: Dashboards may show phantom records, Join operations with related tables may produce unexpected results
+5. **Row with worker_id=1008 present in Azure DB but missing from TimescaleDB**
+   - Authoritative system: Azure DB
+   - Action: Sync row worker_id=1008 from Azure DB to TimescaleDB
+   - Downstream impacts: Dashboards sourced from TimescaleDB will undercount records, Aggregations and KPIs may be inaccurate
+6. **Row with worker_id=1006 present in TimescaleDB but not in Azure DB**
+   - Authoritative system: TimescaleDB
+   - Action: Sync row worker_id=1006 from TimescaleDB to Azure DB, or remove from TimescaleDB if it should not exist
+   - Downstream impacts: Dashboards sourced from TimescaleDB may show phantom records, Join operations with related tables may produce unexpected results
 7. **Row with worker_id=1003 is soft-deleted in source and correctly excluded from target**
    - Authoritative system: source
    - Action: Row worker_id=1003 is soft-deleted in source. Options: (1) Flag the record as deleted in the target with an 'is_deleted' column, (2) Explicitly exclude the record from target pipelines, (3) Archive the record to a separate historical table
